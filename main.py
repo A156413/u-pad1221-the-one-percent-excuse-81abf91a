@@ -27,9 +27,23 @@ LINE = (
 DEFAULT_OUTPUT = "/output/entry.txt"
 
 
+def describe(path: Path) -> str:
+    """One line of metadata about the excuse and where it will be written."""
+    data = payload()
+    return (
+        f"line: {len(LINE)} chars, {len(data) - 1} bytes "
+        f"(+1 newline on disk) -> {path}"
+    )
+
+
 def output_path() -> Path:
-    """Where the line goes: OUTPUT_PATH if set, otherwise the default."""
-    return Path(os.environ.get("OUTPUT_PATH", DEFAULT_OUTPUT))
+    """Where the line goes: OUTPUT_PATH if set, otherwise the default.
+
+    An empty OUTPUT_PATH is treated as unset, so a stray empty export
+    cannot turn the target into a bare relative path.
+    """
+    raw = os.environ.get("OUTPUT_PATH", "")
+    return Path(raw if raw.strip() else DEFAULT_OUTPUT)
 
 
 def payload() -> bytes:
@@ -50,12 +64,30 @@ def emit(path: Path) -> None:
     os.chmod(path, 0o644)
 
 
+def verify(path: Path) -> str | None:
+    """None when the file on disk is byte-for-byte the line we expect.
+
+    Otherwise a specific reason: the file is missing, unreadable, or
+    holds the wrong bytes (with the sizes, so a truncation is obvious).
+    """
+    expected = payload()
+    try:
+        actual = path.read_bytes()
+    except FileNotFoundError:
+        return f"output file is missing: {path}"
+    except OSError as exc:
+        return f"cannot read output file {path}: {exc.strerror or exc}"
+    if actual != expected:
+        return (
+            f"output file mismatch: {path} holds {len(actual)} bytes, "
+            f"expected {len(expected)}"
+        )
+    return None
+
+
 def audit(path: Path) -> bool:
     """True when the file on disk is byte-for-byte the line we expect."""
-    try:
-        return path.read_bytes() == payload()
-    except OSError:
-        return False
+    return verify(path) is None
 
 
 def fail(message: str) -> int:
@@ -79,15 +111,25 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="suppress printing the line to stdout",
     )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="print metadata about the line and exit without writing",
+    )
     args = parser.parse_args(argv)
 
     target = output_path()
 
+    if args.list:
+        print(describe(target))
+        return 0
+
     if not args.check:
         emit(target)
 
-    if not audit(target):
-        return fail("output file does not match the one-liner byte-for-byte")
+    problem = verify(target)
+    if problem is not None:
+        return fail(problem)
 
     if not args.quiet:
         print(LINE)

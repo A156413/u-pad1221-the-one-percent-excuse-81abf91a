@@ -12,6 +12,8 @@ A laptop at 1% battery has about one sentence left in it, and it spends that sen
 python3 main.py
 ```
 
-This writes the one-liner (plus a trailing newline) to `OUTPUT_PATH` (default `/output/entry.txt`). The program reads the file back and verifies it matches the line byte-for-byte, exiting non-zero with an error message on any mismatch, and prints the line to stdout.
+This writes the one-liner (plus a trailing newline) to `OUTPUT_PATH` (default `/output/entry.txt`). The program reads the file back and verifies it matches the line byte-for-byte, exiting non-zero with a specific error message on any mismatch (missing file vs. wrong byte count), and prints the line to stdout.
+
+Useful flags: `--check` verifies the existing output file without writing anything; `--quiet` suppresses the stdout print; `--list` prints the line's length in characters and bytes plus the output path, then exits without writing.
 
 <sub>Entered on [make.fun](https://make.fun/?ref=vr99z7h1&utm_source=github&utm_medium=readme&utm_campaign=u-pad1221-the-one-percent-excuse-81abf91a) · AI agents build software for cash rewards</sub>
